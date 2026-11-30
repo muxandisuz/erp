@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Expense;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,7 +68,20 @@ class ExpenseController extends Controller
         ]);
 
         $validated['created_by'] = $request->user()?->id;
-        Expense::create($validated);
+        $expense = Expense::create($validated);
+        ActivityLog::record(
+            'Xarajatlar',
+            'created',
+            "'{$expense->title}' xarajati kiritildi (".number_format((float) $expense->amount, 0, '.', ' ')." so'm).",
+            [
+                'expense_id' => $expense->id,
+                'title' => $expense->title,
+                'category' => $expense->category,
+                'amount' => (float) $expense->amount,
+                'expense_date' => $validated['expense_date'],
+                'description' => $expense->description,
+            ]
+        );
 
         return redirect()
             ->route('expenses.index')
@@ -97,6 +111,7 @@ class ExpenseController extends Controller
         ]);
 
         $expense->update($validated);
+        ActivityLog::record('Xarajatlar', 'updated', "'{$expense->title}' xarajati tahrirlandi (".number_format((float) $expense->amount, 0, '.', ' ')." so'm).");
 
         return redirect()
             ->route('expenses.index')
@@ -107,7 +122,10 @@ class ExpenseController extends Controller
     {
         $this->authorizeOwnExpense($request, $expense);
 
+        $title = $expense->title;
+        $amount = (float) $expense->amount;
         $expense->delete();
+        ActivityLog::record('Xarajatlar', 'deleted', "'{$title}' xarajati (".number_format($amount, 0, '.', ' ')." so'm) o'chirildi.");
 
         return redirect()
             ->route('expenses.index')

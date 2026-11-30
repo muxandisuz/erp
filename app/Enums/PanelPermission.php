@@ -12,6 +12,7 @@ enum PanelPermission: string
     case Warehouse = 'warehouse';
     case Suppliers = 'suppliers';
     case Expenses = 'expenses';
+    case History = 'history';
     case Roles = 'roles';
     case Users = 'users';
 
@@ -26,6 +27,7 @@ enum PanelPermission: string
             self::Warehouse => 'Ombor paneli',
             self::Suppliers => "Ta'minotchilar paneli",
             self::Expenses => "Xarajatlar bo'limi",
+            self::History => "Tarix bo'limi (Amallar va arxiv)",
             self::Roles => 'Rollar paneli',
             self::Users => 'Foydalanuvchilar (Userlar) paneli',
         };
@@ -42,6 +44,7 @@ enum PanelPermission: string
             self::Warehouse => '🏭',
             self::Suppliers => '🚚',
             self::Expenses => '💸',
+            self::History => '🕓',
             self::Roles => '🔐',
             self::Users => '👤',
         };
@@ -60,7 +63,11 @@ enum PanelPermission: string
             ],
             self::Warehouse => [
                 'view' => "Ko'rish",
-                'delete' => "O'chirish (status=0)",
+                'delete' => "O'chirish",
+            ],
+            self::History => [
+                'view' => "Ko'rish",
+                'delete' => "O'chirish",
             ],
             default => [
                 'view' => "Ko'rish",
@@ -72,7 +79,7 @@ enum PanelPermission: string
     }
 
     /**
-     * Barcha ruxsat kalitlari (masalan: 'customers.view', 'customers.create', ...).
+     * Barcha ruxsat kalitlari.
      *
      * @return list<string>
      */

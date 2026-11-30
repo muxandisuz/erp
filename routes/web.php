@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\HistoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
@@ -68,6 +69,11 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/xarajatlar/{expense}/tahrirlash', [ExpenseController::class, 'edit'])->middleware('panel:expenses.update')->name('expenses.edit');
     Route::put('/xarajatlar/{expense}', [ExpenseController::class, 'update'])->middleware('panel:expenses.update')->name('expenses.update');
     Route::delete('/xarajatlar/{expense}', [ExpenseController::class, 'destroy'])->middleware('panel:expenses.delete')->name('expenses.destroy');
+
+    // Tarix bo'limi (Amallar tarixi va o'chirilgan/tugagan ombor arxivi)
+    Route::get('/tarix', [HistoryController::class, 'index'])->middleware('panel:history.view')->name('history.index');
+    Route::get('/tarix/{activityLog}', [HistoryController::class, 'show'])->middleware('panel:history.view')->name('history.show');
+    Route::delete('/tarix/{activityLog}', [HistoryController::class, 'destroy'])->middleware('panel:history.delete')->name('history.destroy');
 
     // 6. Sotuv paneli + Buyurtma varag'i
     Route::get('/sotuvlar', [SaleController::class, 'index'])->middleware('panel:sales.view')->name('sales.index');

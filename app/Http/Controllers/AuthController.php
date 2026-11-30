@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class AuthController extends Controller
 
             /** @var User $user */
             $user = Auth::user();
+            ActivityLog::record('Avtorizatsiya', 'login', "{$user->name} (@{$user->login}) tizimga kirdi.");
             $defaultUrl = $user->defaultHomeRoute();
 
             $intended = (string) $request->session()->pull('url.intended', $defaultUrl);

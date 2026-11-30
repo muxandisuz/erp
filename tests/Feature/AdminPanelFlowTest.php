@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Region;
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Product;
@@ -143,10 +144,33 @@ class AdminPanelFlowTest extends TestCase
         $this->assertEquals(2000000.0, (float) $customer->total_paid);
         $this->assertEquals(1600000.0, (float) $customer->total_debt);
 
-        // 4. Ombor tekshiruvi: maxsulot o'chib ketmagan, status = 0 bo'lgan!
+        // 4. Ombor tekshiruvi: bazada status = 0 bo'lgan, lekin UI da userlarga umuman ko'rinmaydi!
         $whItem->refresh();
         $this->assertSame(0, $whItem->remaining_quantity);
         $this->assertSame(0, $whItem->status);
+
+        $warehousePage = $this->get(route('warehouse.index'));
+        $warehousePage->assertOk();
+        $warehousePage->assertDontSee('status = 0');
+        $warehousePage->assertDontSee('status=0');
+        $warehousePage->assertDontSee('Test Choynak 3L');
+
+        // Tarix bo'limida esa Admin barcha amallar, chek ko'rish tugmasi va to'liq tafsilotni ko'ra oladi
+        $this->get(route('history.index'))
+            ->assertOk()
+            ->assertSee('Test Choynak 3L')
+            ->assertSee("Chekni ko'rish", false);
+
+        $saleLog = ActivityLog::where('module', 'Sotuvlar')->latest('id')->firstOrFail();
+        $this->get(route('history.show', $saleLog))
+            ->assertOk()
+            ->assertSee("BUYURTMA VARAG'I (CHEK)", false)
+            ->assertSee('Xorazm Savdo Test')
+            ->assertSee('Test Choynak 3L');
+
+        $this->get(route('history.index', ['tab' => 'archive']))
+            ->assertOk()
+            ->assertSee('Test Choynak 3L');
 
         // 9. Admin profil tahrirlash
         $this->put(route('profile.update'), [
@@ -263,8 +287,9 @@ class AdminPanelFlowTest extends TestCase
         $this->get(route('sales.index'))->assertOk();
         $this->get(route('sales.create'))->assertForbidden();
 
-        // Boshqa panellar butunlay yopiq
+        // Boshqa panellar va Tarix bo'limi oddiy user uchun yopiq
         $this->get(route('expenses.index'))->assertForbidden();
+        $this->get(route('history.index'))->assertForbidden();
         $this->get(route('roles.index'))->assertForbidden();
         $this->get(route('users.index'))->assertForbidden();
     }

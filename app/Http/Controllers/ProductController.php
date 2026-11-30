@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Models\WarehouseItem;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,10 @@ class ProductController extends Controller
     {
         $search = $request->string('search')->toString();
 
-        $query = Product::query()->orderByDesc('status')->orderByDesc('id');
+        // Foydalanuvchilarga faqat faol maxsulotlar ko'rinadi
+        $query = Product::query()
+            ->where('status', 1)
+            ->orderByDesc('id');
 
         if ($search !== '') {
             $query->where('name', 'like', "%{$search}%");
@@ -68,7 +72,7 @@ class ProductController extends Controller
                 'cost_price' => $validated['cost_price'],
                 'extra_expense' => $extraExpense,
                 'sale_price' => $validated['sale_price'],
-                'status' => $totalQty > 0 ? 1 : 0,
+                'status' => 1,
             ]);
 
             if ($totalQty > 0) {
@@ -85,11 +89,18 @@ class ProductController extends Controller
                     'status' => 1,
                 ]);
             }
+
+            ActivityLog::record(
+                'Maxsulotlar',
+                'created',
+                "Yangi maxsulot '{$product->name}' yaratildi ({$boxes} quti / {$totalQty} dona).",
+                ['product_id' => $product->id, 'sale_price' => (float) $product->sale_price]
+            );
         });
 
         return redirect()
             ->route('products.index')
-            ->with('success', 'Yangi maxsulot yaratildi va omborga biriktirildi.');
+            ->with('success', 'Yangi maxsulot yaratildi.');
     }
 
     public function edit(Product $product): View
@@ -122,6 +133,13 @@ class ProductController extends Controller
             'sale_price' => $validated['sale_price'],
         ]);
 
+        ActivityLog::record(
+            'Maxsulotlar',
+            'updated',
+            "Maxsulot '{$product->name}' ma'lumotlari tahrirlandi.",
+            ['product_id' => $product->id, 'sale_price' => (float) $product->sale_price]
+        );
+
         return redirect()
             ->route('products.index')
             ->with('success', 'Maxsulot ma\'lumotlari yangilandi.');
@@ -129,11 +147,31 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        if ($product->saleItems()->exists()) {
-            return back()->with('error', 'Ushbu maxsulot bo\'yicha sotuvlar tarixi mavjudligi sababli o\'chirib bo\'lmaydi.');
-        }
+        DB::transaction(function () use ($product): void {
+            $name = $product->name;
 
-        $product->delete();
+            // Bazadan butunlay o'chirmasdan ichki yashirish (sotuv tarixiga zarar yetkazmaydi)
+            WarehouseItem::where('product_id', $product->id)
+                ->where('status', 1)
+                ->update([
+                    'remaining_boxes' => 0,
+                    'remaining_quantity' => 0,
+                    'status' => 0,
+                ]);
+
+            $product->update([
+                'boxes_count' => 0,
+                'quantity' => 0,
+                'status' => 0,
+            ]);
+
+            ActivityLog::record(
+                'Maxsulotlar',
+                'deleted',
+                "Maxsulot '{$name}' ro'yxatdan va ombordan o'chirildi.",
+                ['product_id' => $product->id]
+            );
+        });
 
         return redirect()
             ->route('products.index')

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
 use App\Models\Product;
@@ -299,6 +300,35 @@ class SaleController extends Controller
             $customer = Customer::findOrFail($validated['customer_id']);
             $customer->recalculateBalances();
 
+            $sale->load('items');
+            ActivityLog::record(
+                'Sotuvlar',
+                'created',
+                "Mijoz '{$customer->name}'ga sotuv ({$invoiceNumber}) amalga oshirildi — {$totalBoxes} quti, jami ".number_format($totalAmount, 0, '.', ' ')." so'm.",
+                [
+                    'sale_id' => $sale->id,
+                    'invoice' => $invoiceNumber,
+                    'sale_date' => Carbon::parse($validated['sale_date'])->format('d.m.Y'),
+                    'customer_id' => $customer->id,
+                    'customer_name' => $customer->name,
+                    'customer_phone' => $customer->phone,
+                    'customer_region' => $customer->region,
+                    'total_boxes' => $totalBoxes,
+                    'total' => $totalAmount,
+                    'paid' => $paidAmount,
+                    'debt' => $debtAmount,
+                    'notes' => $sale->notes,
+                    'items' => $sale->items->map(static fn (SaleItem $i): array => [
+                        'product_name' => $i->product_name,
+                        'boxes_count' => $i->boxes_count,
+                        'items_per_box' => $i->items_per_box,
+                        'total_quantity' => $i->total_quantity,
+                        'sale_price' => (float) $i->sale_price,
+                        'line_total' => (float) $i->line_total,
+                    ])->values()->all(),
+                ]
+            );
+
             return $sale;
         });
 
@@ -371,6 +401,20 @@ class SaleController extends Controller
             }
 
             $sale->customer?->recalculateBalances();
+            ActivityLog::record(
+                'Sotuvlar',
+                'updated',
+                "Sotuv ({$sale->invoice_number}) to'lov/sana ma'lumotlari yangilandi.",
+                [
+                    'sale_id' => $sale->id,
+                    'invoice' => $sale->invoice_number,
+                    'customer_id' => $sale->customer_id,
+                    'customer_name' => $sale->customer?->name,
+                    'total' => $totalAmount,
+                    'paid' => $paidAmount,
+                    'debt' => $debtAmount,
+                ]
+            );
         });
 
         return redirect()
@@ -411,9 +455,33 @@ class SaleController extends Controller
                 }
             }
 
+            $inv = $sale->invoice_number;
+            $snapshot = [
+                'invoice' => $inv,
+                'sale_date' => $sale->sale_date->format('d.m.Y'),
+                'customer_id' => $customer?->id,
+                'customer_name' => $customer?->name ?? 'Mijoz',
+                'customer_phone' => $customer?->phone ?? '',
+                'customer_region' => $customer?->region ?? '',
+                'total_boxes' => (int) $sale->total_boxes,
+                'total' => (float) $sale->total_amount,
+                'paid' => (float) $sale->paid_amount,
+                'debt' => (float) $sale->debt_amount,
+                'notes' => $sale->notes,
+                'items' => $sale->items->map(static fn (SaleItem $i): array => [
+                    'product_name' => $i->product_name,
+                    'boxes_count' => $i->boxes_count,
+                    'items_per_box' => $i->items_per_box,
+                    'total_quantity' => $i->total_quantity,
+                    'sale_price' => (float) $i->sale_price,
+                    'line_total' => (float) $i->line_total,
+                ])->values()->all(),
+            ];
+
             CustomerPayment::where('sale_id', $sale->id)->delete();
             $sale->delete();
             $customer?->recalculateBalances();
+            ActivityLog::record('Sotuvlar', 'deleted', "Sotuv ({$inv}) bekor qilindi va qoldiq omborga qaytarildi.", $snapshot);
         });
 
         return redirect()

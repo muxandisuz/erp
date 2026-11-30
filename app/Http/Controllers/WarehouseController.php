@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\WarehouseItem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,19 +13,13 @@ class WarehouseController extends Controller
 {
     public function index(Request $request): View
     {
-        $statusFilter = $request->string('status', '1')->toString();
         $search = $request->string('search')->toString();
 
+        // Foydalanuvchilarga faqat omborda mavjud (faol) maxsulotlar ko'rinadi
         $query = WarehouseItem::with(['product', 'supplier'])
-            ->orderByDesc('status')
+            ->where('status', 1)
             ->orderByDesc('received_date')
             ->orderByDesc('id');
-
-        if ($statusFilter === '1') {
-            $query->where('status', 1);
-        } elseif ($statusFilter === '0') {
-            $query->where('status', 0);
-        }
 
         if ($search !== '') {
             $query->whereHas('product', static function ($q) use ($search): void {
@@ -39,24 +34,25 @@ class WarehouseController extends Controller
         $totalActiveQty = (int) $activeAll->sum('remaining_quantity');
         $totalCostValue = (float) $activeAll->sum(static fn (WarehouseItem $w): float => $w->remainingCostValue());
         $totalSaleValue = (float) $activeAll->sum(static fn (WarehouseItem $w): float => $w->remainingSaleValue());
-        $inactiveCount = WarehouseItem::where('status', 0)->count();
 
         return view('warehouse.index', [
             'items' => $items,
-            'statusFilter' => $statusFilter,
             'search' => $search,
             'totalActiveBoxes' => $totalActiveBoxes,
             'totalActiveQty' => $totalActiveQty,
             'totalCostValue' => $totalCostValue,
             'totalSaleValue' => $totalSaleValue,
-            'inactiveCount' => $inactiveCount,
         ]);
     }
 
     public function deactivate(WarehouseItem $warehouseItem): RedirectResponse
     {
         DB::transaction(function () use ($warehouseItem): void {
-            // Maxsulot to'liq o'chirib yuborilmaydi, status qiymati 0 ga teng bo'lib qoladi
+            $productName = $warehouseItem->product?->name ?? 'Maxsulot';
+            $removedBoxes = (int) $warehouseItem->remaining_boxes;
+            $removedQty = (int) $warehouseItem->remaining_quantity;
+
+            // Bazadan butunlay o'chmaydi, ichki status = 0 bo'lib foydalanuvchilardan yashiriladi
             $warehouseItem->update([
                 'remaining_boxes' => 0,
                 'remaining_quantity' => 0,
@@ -66,10 +62,22 @@ class WarehouseController extends Controller
             if ($warehouseItem->product !== null) {
                 $warehouseItem->product->syncStockFromWarehouse();
             }
+
+            ActivityLog::record(
+                'Ombor',
+                'deleted',
+                "Ombordan '{$productName}' partiyasi ({$removedBoxes} quti / {$removedQty} dona) o'chirildi.",
+                [
+                    'warehouse_item_id' => $warehouseItem->id,
+                    'product' => $productName,
+                    'boxes' => $removedBoxes,
+                    'quantity' => $removedQty,
+                ]
+            );
         });
 
         return redirect()
             ->route('warehouse.index')
-            ->with('success', 'Ombor yozuvi bazadan o\'chirilmasdan status = 0 holatiga o\'tkazildi.');
+            ->with('success', 'Maxsulot ombordan o\'chirildi.');
     }
 }

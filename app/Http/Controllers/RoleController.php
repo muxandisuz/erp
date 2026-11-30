@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PanelPermission;
+use App\Models\ActivityLog;
 use App\Models\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,12 +42,14 @@ class RoleController extends Controller
             'name.unique' => 'Ushbu nomdagi rol allaqachon mavjud.',
         ]);
 
-        Role::create([
+        $role = Role::create([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'permissions' => $this->normalizePermissions($validated['permissions'] ?? []),
             'own_data_only' => $request->boolean('own_data_only'),
         ]);
+
+        ActivityLog::record('Rollar', 'created', "Yangi rol '{$role->name}' yaratildi.");
 
         return redirect()
             ->route('roles.index')
@@ -78,6 +81,8 @@ class RoleController extends Controller
             'own_data_only' => $request->boolean('own_data_only'),
         ]);
 
+        ActivityLog::record('Rollar', 'updated', "Rol '{$role->name}' ruxsatlari yangilandi.");
+
         return redirect()
             ->route('roles.index')
             ->with('success', "'{$role->name}' roli ruxsatlari yangilandi.");
@@ -87,6 +92,7 @@ class RoleController extends Controller
     {
         $name = $role->name;
         $role->delete();
+        ActivityLog::record('Rollar', 'deleted', "Rol '{$name}' o'chirildi.");
 
         return redirect()
             ->route('roles.index')

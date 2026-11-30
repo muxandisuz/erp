@@ -85,6 +85,7 @@ class User extends Authenticatable
             'warehouse.view' => 'warehouse.index',
             'suppliers.view' => 'suppliers.index',
             'expenses.view' => 'expenses.index',
+            'history.view' => 'history.index',
             'roles.view' => 'roles.index',
             'users.view' => 'users.index',
         ];

@@ -59,6 +59,7 @@
                     ['route' => 'warehouse.index', 'match' => 'warehouse.*', 'label' => 'Ombor paneli', 'icon' => '🏭', 'permission' => 'warehouse.view'],
                     ['route' => 'suppliers.index', 'match' => 'suppliers.*', 'label' => "Ta'minotchilar", 'icon' => '🚚', 'permission' => 'suppliers.view'],
                     ['route' => 'expenses.index', 'match' => 'expenses.*', 'label' => 'Xarajatlar bo\'limi', 'icon' => '💸', 'permission' => 'expenses.view'],
+                    ['route' => 'history.index', 'match' => 'history.*', 'label' => 'Tarix bo\'limi', 'icon' => '🕓', 'permission' => 'history.view'],
                 ];
             @endphp
 

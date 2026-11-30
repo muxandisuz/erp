@@ -41,8 +41,8 @@
                     <tr class="hover:bg-slate-50">
                         <td class="px-5 py-3.5">
                             <div class="font-bold text-slate-900">{{ $product->name }}</div>
-                            <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-semibold {{ $product->quantity > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">
-                                {{ $product->quantity > 0 ? 'Omborda bor' : 'Tugagan (0)' }}
+                            <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-semibold {{ $product->quantity > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
+                                {{ $product->quantity > 0 ? 'Omborda mavjud' : 'Kirim kutilmoqda' }}
                             </span>
                         </td>
                         <td class="px-4 py-3.5 text-center font-medium">{{ $product->items_per_box }} dona</td>

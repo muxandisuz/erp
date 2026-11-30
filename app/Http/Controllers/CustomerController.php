@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Region;
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
 use Illuminate\Http\RedirectResponse;
@@ -86,6 +87,13 @@ class CustomerController extends Controller
         $validated['created_by'] = $request->user()?->id;
         $customer = Customer::create($validated);
 
+        ActivityLog::record('Mijozlar', 'created', "Yangi mijoz '{$customer->name}' ({$customer->region}) qo'shildi.", [
+            'customer_id' => $customer->id,
+            'customer_name' => $customer->name,
+            'phone' => $customer->phone,
+            'region' => $customer->region,
+        ]);
+
         return redirect()
             ->route('customers.index', ['region' => $customer->region])
             ->with('success', "Mijoz ({$customer->name}) bazaga muvaffaqiyatli qo'shildi.");
@@ -131,6 +139,7 @@ class CustomerController extends Controller
         ]);
 
         $customer->update($validated);
+        ActivityLog::record('Mijozlar', 'updated', "Mijoz '{$customer->name}' ma'lumotlari tahrirlandi.");
 
         return redirect()
             ->route('customers.show', $customer)
@@ -177,6 +186,19 @@ class CustomerController extends Controller
             }
 
             $customer->recalculateBalances();
+
+            ActivityLog::record(
+                'Mijozlar',
+                'payment',
+                "Mijoz '{$customer->name}'dan ".number_format((float) $validated['amount'], 0, '.', ' ')." so'm qarz to'lovi qabul qilindi.",
+                [
+                    'customer_id' => $customer->id,
+                    'customer_name' => $customer->name,
+                    'amount' => (float) $validated['amount'],
+                    'payment_date' => $validated['payment_date'],
+                    'notes' => $validated['notes'] ?? null,
+                ]
+            );
         });
 
         return redirect()
@@ -192,8 +214,11 @@ class CustomerController extends Controller
             return back()->with('error', 'Ushbu mijozda sotuvlar tarixi mavjudligi sababli o\'chirib bo\'lmaydi.');
         }
 
+        $name = $customer->name;
         $region = $customer->region;
         $customer->delete();
+
+        ActivityLog::record('Mijozlar', 'deleted', "Mijoz '{$name}' bazadan o'chirildi.");
 
         return redirect()
             ->route('customers.index', ['region' => $region])

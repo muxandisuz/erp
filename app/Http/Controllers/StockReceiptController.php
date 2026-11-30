@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Models\StockReceipt;
 use App\Models\Supplier;
@@ -178,6 +179,27 @@ class StockReceiptController extends Controller
             /** @var Supplier $supplier */
             $supplier = Supplier::findOrFail($validated['supplier_id']);
             $supplier->recalculateBalances();
+
+            ActivityLog::record(
+                'Kirimlar',
+                'created',
+                "'{$product->name}' modelidan {$boxes} quti ({$totalQuantity} dona) kirim qilindi — jami ".number_format($totalCost, 0, '.', ' ')." so'm.",
+                [
+                    'stock_receipt_id' => $receipt->id,
+                    'product_id' => $product->id,
+                    'supplier_id' => $supplier->id,
+                    'supplier_name' => $supplier->name,
+                    'model_name' => $product->name,
+                    'boxes_count' => $boxes,
+                    'items_per_box' => $perBox,
+                    'total_quantity' => $totalQuantity,
+                    'cost_price' => $costPrice,
+                    'sale_price' => $salePrice,
+                    'total_cost' => $totalCost,
+                    'paid_amount' => $paidAmount,
+                    'received_date' => $validated['received_date'],
+                ]
+            );
         });
 
         return redirect()
@@ -231,6 +253,8 @@ class StockReceiptController extends Controller
             if ($oldSupplierId !== (int) $validated['supplier_id']) {
                 Supplier::find((int) $validated['supplier_id'])?->recalculateBalances();
             }
+
+            ActivityLog::record('Kirimlar', 'updated', "Kirim (#{$stockReceipt->id} — {$stockReceipt->model_name}) ma'lumotlari tahrirlandi.");
         });
 
         return redirect()
@@ -244,12 +268,17 @@ class StockReceiptController extends Controller
             $supplierId = (int) $stockReceipt->supplier_id;
             $product = $stockReceipt->product;
 
+            $modelName = $stockReceipt->model_name;
+            $boxes = (int) $stockReceipt->boxes_count;
+
             SupplierPayment::where('stock_receipt_id', $stockReceipt->id)->delete();
             WarehouseItem::where('stock_receipt_id', $stockReceipt->id)->delete();
             $stockReceipt->delete();
 
             $product?->syncStockFromWarehouse();
             Supplier::find($supplierId)?->recalculateBalances();
+
+            ActivityLog::record('Kirimlar', 'deleted', "'{$modelName}' ({$boxes} quti) kirimi o'chirildi.");
         });
 
         return redirect()

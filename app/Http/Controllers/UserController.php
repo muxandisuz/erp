@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -57,7 +58,7 @@ class UserController extends Controller
             'password.min' => 'Parol kamida 6 ta belgidan iborat bo\'lishi kerak.',
         ]);
 
-        User::create([
+        $created = User::create([
             'name' => $validated['name'],
             'login' => $validated['login'],
             'email' => $validated['email'] ?? null,
@@ -66,6 +67,8 @@ class UserController extends Controller
             'is_super_admin' => false,
             'role_id' => ! empty($validated['role_id']) ? (int) $validated['role_id'] : null,
         ]);
+
+        ActivityLog::record('Foydalanuvchilar', 'created', "Yangi foydalanuvchi '{$created->name}' (@{$created->login}) yaratildi.");
 
         return redirect()
             ->route('users.index')
@@ -105,6 +108,7 @@ class UserController extends Controller
         }
 
         $user->save();
+        ActivityLog::record('Foydalanuvchilar', 'updated', "Foydalanuvchi '{$user->name}' (@{$user->login}) ma'lumotlari yangilandi.");
 
         return redirect()
             ->route('users.index')
@@ -125,6 +129,9 @@ class UserController extends Controller
             'role_id' => ! empty($validated['role_id']) ? (int) $validated['role_id'] : null,
         ]);
 
+        $roleName = $user->fresh('role')?->role?->name ?? 'Rolsiz';
+        ActivityLog::record('Foydalanuvchilar', 'updated', "Foydalanuvchi '{$user->name}' uchun rol '{$roleName}' etib belgilandi.");
+
         return redirect()
             ->route('users.index')
             ->with('success', "{$user->name} uchun rol muvaffaqiyatli yangilandi.");
@@ -136,7 +143,9 @@ class UserController extends Controller
             return back()->with('error', 'Ushbu foydalanuvchini o\'chirib bo\'lmaydi.');
         }
 
+        $name = $user->name;
         $user->delete();
+        ActivityLog::record('Foydalanuvchilar', 'deleted', "Foydalanuvchi '{$name}' o'chirildi.");
 
         return redirect()
             ->route('users.index')

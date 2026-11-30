@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use Illuminate\Http\RedirectResponse;
@@ -58,6 +59,7 @@ class SupplierController extends Controller
         ]);
 
         $supplier = Supplier::create($validated);
+        ActivityLog::record("Ta'minotchilar", 'created', "Yangi ta'minotchi '{$supplier->name}' ({$supplier->region}) qo'shildi.");
 
         return redirect()
             ->route('suppliers.show', $supplier)
@@ -93,6 +95,7 @@ class SupplierController extends Controller
         ]);
 
         $supplier->update($validated);
+        ActivityLog::record("Ta'minotchilar", 'updated', "Ta'minotchi '{$supplier->name}' ma'lumotlari yangilandi.");
 
         return redirect()
             ->route('suppliers.show', $supplier)
@@ -118,6 +121,18 @@ class SupplierController extends Controller
             ]);
 
             $supplier->recalculateBalances();
+            ActivityLog::record(
+                "Ta'minotchilar",
+                'payment',
+                "Ta'minotchi '{$supplier->name}'ga ".number_format((float) $validated['amount'], 0, '.', ' ')." so'm to'lov berildi.",
+                [
+                    'supplier_id' => $supplier->id,
+                    'supplier_name' => $supplier->name,
+                    'amount' => (float) $validated['amount'],
+                    'payment_date' => $validated['payment_date'],
+                    'notes' => $validated['notes'] ?? null,
+                ]
+            );
         });
 
         return redirect()
@@ -131,7 +146,9 @@ class SupplierController extends Controller
             return back()->with('error', 'Ushbu ta\'minotchida kirimlar tarixi mavjudligi sababli o\'chirib bo\'lmaydi.');
         }
 
+        $name = $supplier->name;
         $supplier->delete();
+        ActivityLog::record("Ta'minotchilar", 'deleted', "Ta'minotchi '{$name}' o'chirildi.");
 
         return redirect()
             ->route('suppliers.index')
