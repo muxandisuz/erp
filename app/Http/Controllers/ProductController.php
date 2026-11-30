@@ -29,6 +29,11 @@ class ProductController extends Controller
         ]);
     }
 
+    public function create(): View
+    {
+        return view('products.create');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -87,6 +92,13 @@ class ProductController extends Controller
             ->with('success', 'Yangi maxsulot yaratildi va omborga biriktirildi.');
     }
 
+    public function edit(Product $product): View
+    {
+        return view('products.edit', [
+            'product' => $product,
+        ]);
+    }
+
     public function update(Request $request, Product $product): RedirectResponse
     {
         $validated = $request->validate([
@@ -113,5 +125,18 @@ class ProductController extends Controller
         return redirect()
             ->route('products.index')
             ->with('success', 'Maxsulot ma\'lumotlari yangilandi.');
+    }
+
+    public function destroy(Product $product): RedirectResponse
+    {
+        if ($product->saleItems()->exists()) {
+            return back()->with('error', 'Ushbu maxsulot bo\'yicha sotuvlar tarixi mavjudligi sababli o\'chirib bo\'lmaydi.');
+        }
+
+        $product->delete();
+
+        return redirect()
+            ->route('products.index')
+            ->with('success', 'Maxsulot o\'chirildi.');
     }
 }

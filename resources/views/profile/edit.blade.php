@@ -1,12 +1,78 @@
 @extends('layouts.app')
 
-@section('title', 'Admin Profil')
-@section('header', 'Admin Profil Sozlamalari')
-@section('subheader', 'Shaxsiy ma\'lumotlar, login va parolni tahrirlash')
+@section('title', 'Shaxsiy ma\'lumotlar')
+@section('header', $user->isSuperAdmin() ? 'Admin Profil Sozlamalari' : 'Mening Shaxsiy Ma\'lumotlarim')
+@section('subheader', 'Shaxsiy ma\'lumotlar, biriktirilgan rol xususiyatlari va parolni tahrirlash')
 
 @section('content')
-<div class="max-w-2xl">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+@php
+    $allPanelCases = \App\Enums\PanelPermission::cases();
+@endphp
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <!-- Foydalanuvchining joriy roli va ochiq imkoniyatlari -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 h-fit space-y-4">
+        <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Shaxsiy karta</div>
+            <div class="text-lg font-extrabold text-slate-900 mt-1">{{ $user->name }}</div>
+            <div class="text-sm text-slate-500">{{ '@' . $user->login }}</div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Biriktirilgan rol</div>
+            @if($user->isSuperAdmin())
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">
+                    👑 Bosh Administrator (Barcha huquqlar)
+                </span>
+            @elseif($user->role)
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                    🔐 {{ $user->role->name }}
+                </span>
+                @if($user->role->description)
+                    <p class="text-xs text-slate-500 mt-1.5">{{ $user->role->description }}</p>
+                @endif
+            @else
+                <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                    <strong>Rol biriktirilmagan.</strong> Hozirda sizga faqat o'zingizning shaxsiy ma'lumotlaringiz ko'rinib turibdi. Admin sizga rol biriktirganda tegishli bo'limlar ochiladi.
+                </div>
+            @endif
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Ruxsat berilgan bo'limlar va amallar</div>
+            <div class="space-y-2">
+                @php $hasAnyPanel = false; @endphp
+                @foreach($allPanelCases as $panel)
+                    @if($user->hasPermission($panel->value . '.view'))
+                        @php
+                            $hasAnyPanel = true;
+                            $actions = $panel->availableActions();
+                        @endphp
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                            <div class="text-xs font-bold text-slate-900">{{ $panel->icon() }} {{ $panel->label() }}</div>
+                            <div class="flex flex-wrap gap-1 mt-1">
+                                @foreach($actions as $aKey => $aLabel)
+                                    @if($user->hasPermission($panel->value . '.' . $aKey))
+                                        <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-emerald-700">
+                                            {{ $aLabel }}
+                                        </span>
+                                    @endif
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
+
+                @if(! $hasAnyPanel)
+                    <span class="text-xs text-slate-400">Faqat shaxsiy profil ma'lumotlari</span>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <!-- Shaxsiy ma'lumotlarni tahrirlash formasi -->
+    <div class="xl:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8">
+        <h3 class="text-base font-bold text-slate-900 mb-5">Ma'lumotlarni tahrirlash</h3>
         <form method="POST" action="{{ route('profile.update') }}" class="space-y-6">
             @csrf
             @method('PUT')

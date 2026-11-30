@@ -26,6 +26,10 @@ class SaleController extends Controller
             ->orderByDesc('sale_date')
             ->orderByDesc('id');
 
+        if ($request->user()?->seesOnlyOwnData()) {
+            $query->where('created_by', $request->user()->id);
+        }
+
         if ($customerId > 0) {
             $query->where('customer_id', $customerId);
         }
@@ -52,10 +56,15 @@ class SaleController extends Controller
             ->orderBy('name')
             ->get();
 
-        $customers = Customer::query()
+        $customersQuery = Customer::query()
             ->orderBy('region')
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
+
+        if ($request->user()?->seesOnlyOwnData()) {
+            $customersQuery->where('created_by', $request->user()->id);
+        }
+
+        $customers = $customersQuery->get();
 
         return view('sales.create', [
             'products' => $products,
@@ -150,9 +159,10 @@ class SaleController extends Controller
             'items.required' => 'Kamida bitta maxsulot qo\'shilishi shart.',
         ]);
 
+        $userId = $request->user()?->id;
+
         /** @var Sale $sale */
-        $sale = DB::transaction(function () use ($validated): Sale {
-            // Bir xil maxsulot bir necha marta tanlangan bo'lsa umumiy miqdorini tekshiramiz
+        $sale = DB::transaction(function () use ($validated, $userId): Sale {
             $requestedBoxesByProduct = [];
             foreach ($validated['items'] as $row) {
                 $pid = (int) $row['product_id'];
@@ -180,10 +190,11 @@ class SaleController extends Controller
             }
 
             $datePrefix = Carbon::parse($validated['sale_date'])->format('Ymd');
-            $nextNumber = Sale::count() + 1;
+            $nextNumber = ((int) Sale::max('id')) + 1;
             $invoiceNumber = sprintf('CHK-%s-%04d', $datePrefix, $nextNumber);
 
             $sale = Sale::create([
+                'created_by' => $userId,
                 'invoice_number' => $invoiceNumber,
                 'customer_id' => $validated['customer_id'],
                 'sale_date' => $validated['sale_date'],
@@ -219,7 +230,6 @@ class SaleController extends Controller
                     'line_profit' => $lineTotal - $lineCost,
                 ]);
 
-                // Ombordan FIFO tartibida ayirish; tugagan ombor partiyasida status = 0 bo'ladi (bazadan o'chirilmaydi!)
                 $remainingToDeduct = $qty;
                 $warehouseBatches = WarehouseItem::where('product_id', $product->id)
                     ->where('status', 1)
@@ -297,13 +307,124 @@ class SaleController extends Controller
             ->with('success', 'Sotuv muvaffaqiyatli saqlandi! Buyurtma varag\'i tayyor.');
     }
 
-    public function show(Sale $sale): View
+    public function show(Request $request, Sale $sale): View
     {
+        $this->authorizeOwnSale($request, $sale);
         $sale->load(['customer', 'items']);
 
         return view('sales.receipt', [
             'sale' => $sale,
             'isPreview' => false,
         ]);
+    }
+
+    public function edit(Request $request, Sale $sale): View
+    {
+        $this->authorizeOwnSale($request, $sale);
+        $sale->load(['customer', 'items']);
+
+        return view('sales.edit', [
+            'sale' => $sale,
+        ]);
+    }
+
+    public function update(Request $request, Sale $sale): RedirectResponse
+    {
+        $this->authorizeOwnSale($request, $sale);
+
+        $validated = $request->validate([
+            'sale_date' => ['required', 'date'],
+            'paid_amount' => ['required', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($sale, $validated): void {
+            $totalAmount = (float) $sale->total_amount;
+            $paidAmount = min($totalAmount, (float) $validated['paid_amount']);
+            $debtAmount = max(0, $totalAmount - $paidAmount);
+
+            $sale->update([
+                'sale_date' => $validated['sale_date'],
+                'paid_amount' => $paidAmount,
+                'debt_amount' => $debtAmount,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $existingPayment = CustomerPayment::where('sale_id', $sale->id)->first();
+            if ($paidAmount > 0) {
+                if ($existingPayment !== null) {
+                    $existingPayment->update([
+                        'amount' => $paidAmount,
+                        'payment_date' => $validated['sale_date'],
+                    ]);
+                } else {
+                    CustomerPayment::create([
+                        'customer_id' => $sale->customer_id,
+                        'sale_id' => $sale->id,
+                        'amount' => $paidAmount,
+                        'payment_date' => $validated['sale_date'],
+                        'notes' => "Sotuv ({$sale->invoice_number}) bo'yicha to'lov",
+                    ]);
+                }
+            } elseif ($existingPayment !== null) {
+                $existingPayment->delete();
+            }
+
+            $sale->customer?->recalculateBalances();
+        });
+
+        return redirect()
+            ->route('sales.index')
+            ->with('success', 'Sotuv ma\'lumotlari yangilandi.');
+    }
+
+    public function destroy(Request $request, Sale $sale): RedirectResponse
+    {
+        $this->authorizeOwnSale($request, $sale);
+
+        DB::transaction(function () use ($sale): void {
+            $sale->load('items');
+            $customer = $sale->customer;
+
+            foreach ($sale->items as $item) {
+                $batch = WarehouseItem::where('product_id', $item->product_id)
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($batch !== null) {
+                    $newQty = (int) $batch->remaining_quantity + (int) $item->total_quantity;
+                    $perBox = max(1, (int) $batch->items_per_box);
+                    $batch->update([
+                        'remaining_quantity' => $newQty,
+                        'remaining_boxes' => (int) ceil($newQty / $perBox),
+                        'status' => 1,
+                    ]);
+                    $batch->product?->syncStockFromWarehouse();
+                } elseif ($item->product !== null) {
+                    $newQty = (int) $item->product->quantity + (int) $item->total_quantity;
+                    $perBox = max(1, (int) $item->product->items_per_box);
+                    $item->product->update([
+                        'quantity' => $newQty,
+                        'boxes_count' => (int) ceil($newQty / $perBox),
+                        'status' => 1,
+                    ]);
+                }
+            }
+
+            CustomerPayment::where('sale_id', $sale->id)->delete();
+            $sale->delete();
+            $customer?->recalculateBalances();
+        });
+
+        return redirect()
+            ->route('sales.index')
+            ->with('success', 'Sotuv o\'chirildi va ombor qoldig\'i qayta tiklandi.');
+    }
+
+    private function authorizeOwnSale(Request $request, Sale $sale): void
+    {
+        if ($request->user()?->seesOnlyOwnData() && $sale->created_by !== $request->user()->id) {
+            abort(403, 'Sizda ushbu sotuv ma\'lumotiga ruxsat yo\'q.');
+        }
     }
 }

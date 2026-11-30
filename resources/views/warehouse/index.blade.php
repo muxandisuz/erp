@@ -99,7 +99,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-3.5 text-right">
-                            @if($item->status === 1)
+                            @if($item->status === 1 && auth()->user()->hasPermission('warehouse.delete'))
                                 <form method="POST" action="{{ route('warehouse.deactivate', $item) }}"
                                       onsubmit="return confirm('Ushbu ombor partiyasini status=0 holatiga o\'tkazishni tasdiqlaysizmi? (Bazadan o\'chib ketmaydi)')">
                                     @csrf
@@ -108,8 +108,10 @@
                                         O'chirish (status=0)
                                     </button>
                                 </form>
-                            @else
+                            @elseif($item->status === 0)
                                 <span class="text-xs text-slate-400">Arxivda</span>
+                            @else
+                                <span class="text-xs text-slate-400">—</span>
                             @endif
                         </td>
                     </tr>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +31,11 @@ class AuthController extends Controller
         if (Auth::attempt([$loginField => $credentials['login'], 'password' => $credentials['password']], $remember)) {
             $request->session()->regenerate();
 
-            $intended = (string) $request->session()->pull('url.intended', route('dashboard'));
+            /** @var User $user */
+            $user = Auth::user();
+            $defaultUrl = $user->defaultHomeRoute();
+
+            $intended = (string) $request->session()->pull('url.intended', $defaultUrl);
             if ($request->isSecure() && str_starts_with($intended, 'http://')) {
                 $intended = 'https://'.substr($intended, 7);
             }

@@ -39,6 +39,11 @@ class SupplierController extends Controller
         ]);
     }
 
+    public function create(): View
+    {
+        return view('suppliers.create');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -67,6 +72,13 @@ class SupplierController extends Controller
         ]);
 
         return view('suppliers.show', [
+            'supplier' => $supplier,
+        ]);
+    }
+
+    public function edit(Supplier $supplier): View
+    {
+        return view('suppliers.edit', [
             'supplier' => $supplier,
         ]);
     }
@@ -111,5 +123,18 @@ class SupplierController extends Controller
         return redirect()
             ->route('suppliers.show', $supplier)
             ->with('success', 'Ta\'minotchiga berilgan pul qayd etildi va qarz qayta hisoblandi.');
+    }
+
+    public function destroy(Supplier $supplier): RedirectResponse
+    {
+        if ($supplier->stockReceipts()->exists()) {
+            return back()->with('error', 'Ushbu ta\'minotchida kirimlar tarixi mavjudligi sababli o\'chirib bo\'lmaydi.');
+        }
+
+        $supplier->delete();
+
+        return redirect()
+            ->route('suppliers.index')
+            ->with('success', 'Ta\'minotchi o\'chirildi.');
     }
 }

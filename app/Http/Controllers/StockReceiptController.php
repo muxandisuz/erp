@@ -23,6 +23,10 @@ class StockReceiptController extends Controller
             ->orderByDesc('received_date')
             ->orderByDesc('id');
 
+        if ($request->user()?->seesOnlyOwnData()) {
+            $receiptsQuery->where('created_by', $request->user()->id);
+        }
+
         if ($dateFilter !== '') {
             $receiptsQuery->whereDate('received_date', $dateFilter);
         }
@@ -36,9 +40,17 @@ class StockReceiptController extends Controller
         return view('stock-receipts.index', [
             'receipts' => $receipts,
             'suppliers' => Supplier::orderBy('name')->get(),
-            'products' => Product::orderBy('name')->get(),
             'dateFilter' => $dateFilter,
             'supplierFilter' => $supplierFilter,
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('stock-receipts.create', [
+            'suppliers' => Supplier::orderBy('name')->get(),
+            'products' => Product::orderBy('name')->get(),
+            'preselectedSupplierId' => $request->integer('supplier_id'),
         ]);
     }
 
@@ -70,7 +82,9 @@ class StockReceiptController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($validated): void {
+        $userId = $request->user()?->id;
+
+        DB::transaction(function () use ($validated, $userId): void {
             $perBox = (int) $validated['items_per_box'];
             $boxes = (int) $validated['boxes_count'];
             $totalQuantity = $perBox * $boxes;
@@ -119,6 +133,7 @@ class StockReceiptController extends Controller
             }
 
             $receipt = StockReceipt::create([
+                'created_by' => $userId,
                 'supplier_id' => $validated['supplier_id'],
                 'product_id' => $product->id,
                 'model_name' => $product->name,
@@ -168,5 +183,77 @@ class StockReceiptController extends Controller
         return redirect()
             ->route('stock-receipts.index')
             ->with('success', 'Kirim muvaffaqiyatli qabul qilindi: Ombor, Maxsulotlar va Ta\'minotchi hisobiga qo\'shildi.');
+    }
+
+    public function edit(StockReceipt $stockReceipt): View
+    {
+        return view('stock-receipts.edit', [
+            'receipt' => $stockReceipt,
+            'suppliers' => Supplier::orderBy('name')->get(),
+        ]);
+    }
+
+    public function update(Request $request, StockReceipt $stockReceipt): RedirectResponse
+    {
+        $validated = $request->validate([
+            'supplier_id' => ['required', 'exists:suppliers,id'],
+            'cost_price' => ['required', 'numeric', 'min:0'],
+            'sale_price' => ['required', 'numeric', 'min:0'],
+            'received_date' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($stockReceipt, $validated): void {
+            $oldSupplierId = (int) $stockReceipt->supplier_id;
+            $newCostPrice = (float) $validated['cost_price'];
+            $newSalePrice = (float) $validated['sale_price'];
+            $newTotalCost = (int) $stockReceipt->total_quantity * $newCostPrice;
+
+            $stockReceipt->update([
+                'supplier_id' => $validated['supplier_id'],
+                'cost_price' => $newCostPrice,
+                'sale_price' => $newSalePrice,
+                'total_cost' => $newTotalCost,
+                'received_date' => $validated['received_date'],
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            if ($stockReceipt->warehouseItem !== null) {
+                $stockReceipt->warehouseItem->update([
+                    'supplier_id' => $validated['supplier_id'],
+                    'cost_price' => $newCostPrice,
+                    'sale_price' => $newSalePrice,
+                    'received_date' => $validated['received_date'],
+                ]);
+            }
+
+            Supplier::find($oldSupplierId)?->recalculateBalances();
+            if ($oldSupplierId !== (int) $validated['supplier_id']) {
+                Supplier::find((int) $validated['supplier_id'])?->recalculateBalances();
+            }
+        });
+
+        return redirect()
+            ->route('stock-receipts.index')
+            ->with('success', 'Kirim ma\'lumotlari yangilandi.');
+    }
+
+    public function destroy(StockReceipt $stockReceipt): RedirectResponse
+    {
+        DB::transaction(function () use ($stockReceipt): void {
+            $supplierId = (int) $stockReceipt->supplier_id;
+            $product = $stockReceipt->product;
+
+            SupplierPayment::where('stock_receipt_id', $stockReceipt->id)->delete();
+            WarehouseItem::where('stock_receipt_id', $stockReceipt->id)->delete();
+            $stockReceipt->delete();
+
+            $product?->syncStockFromWarehouse();
+            Supplier::find($supplierId)?->recalculateBalances();
+        });
+
+        return redirect()
+            ->route('stock-receipts.index')
+            ->with('success', 'Kirim o\'chirildi va qoldiqlar qayta hisoblandi.');
     }
 }

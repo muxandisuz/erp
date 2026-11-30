@@ -6,6 +6,7 @@ use App\Enums\Region;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\User;
@@ -175,5 +176,91 @@ class AdminPanelFlowTest extends TestCase
 
         $proxiedPage->assertOk();
         $proxiedPage->assertSee('action="https://tunnel.savdo.uz/login"', false);
+    }
+
+    public function test_roles_and_new_user_permissions_flow(): void
+    {
+        $admin = User::where('login', 'admin')->firstOrFail();
+        $this->actingAs($admin);
+
+        // Alohida yaratish sahifalari ishlashini tekshirish
+        $this->get(route('roles.create'))->assertOk();
+        $this->get(route('users.create'))->assertOk();
+        $this->get(route('customers.create'))->assertOk();
+        $this->get(route('products.create'))->assertOk();
+        $this->get(route('stock-receipts.create'))->assertOk();
+        $this->get(route('suppliers.create'))->assertOk();
+        $this->get(route('expenses.create'))->assertOk();
+
+        // 1. Admin yangi userni rolsiz yaratadi (alohida Foydalanuvchilar paneli orqali)
+        $this->post(route('users.store'), [
+            'name' => 'Sardorbek Yangi',
+            'login' => 'sardor_test',
+            'password' => 'parol123',
+            'phone' => '+998 91 555 44 33',
+        ])->assertRedirect(route('users.index'));
+
+        $newUser = User::where('login', 'sardor_test')->firstOrFail();
+        $this->assertNull($newUser->role_id);
+
+        // 2. Yangi user tizimga kirganda faqat o'z shaxsiy ma'lumotlarini ko'radi
+        $this->actingAs($newUser);
+        $this->get(route('dashboard'))->assertRedirect(route('profile.edit'));
+
+        $profilePage = $this->get(route('profile.edit'));
+        $profilePage->assertOk();
+        $profilePage->assertSee('Sardorbek Yangi');
+        $profilePage->assertSee('Rol biriktirilmagan');
+        $profilePage->assertDontSee('Xarajatlar bo\'limi');
+        $profilePage->assertDontSee('Rollar paneli');
+
+        // Ruxsat berilmagan panellarga 403 qaytadi
+        $this->get(route('customers.index'))->assertForbidden();
+        $this->get(route('sales.index'))->assertForbidden();
+        $this->get(route('roles.index'))->assertForbidden();
+        $this->get(route('users.index'))->assertForbidden();
+
+        // 3. Admin yangi rol yaratib, granulyar CRUD ruxsatlarni belgilaydi:
+        // Mijozlarda faqat view + create (update va delete yo'q!), Sotuvda faqat view!
+        $this->actingAs($admin);
+        $this->post(route('roles.store'), [
+            'name' => 'Sotuv Operator Test',
+            'description' => 'Mijoz qo\'sha oladi, lekin tahrirlay va o\'chira olmaydi',
+            'permissions' => ['customers.view', 'customers.create', 'sales.view'],
+            'own_data_only' => '1',
+        ])->assertRedirect(route('roles.index'));
+
+        $role = Role::where('name', 'Sotuv Operator Test')->firstOrFail();
+
+        $this->patch(route('users.assign-role', $newUser), [
+            'role_id' => $role->id,
+        ])->assertRedirect(route('users.index'));
+
+        // 4. Granulyar huquqlarni tekshirish
+        $newUser->refresh();
+        $this->actingAs($newUser);
+
+        $this->get(route('customers.index'))->assertOk();
+        $this->get(route('customers.create'))->assertOk();
+        $this->post(route('customers.store'), [
+            'name' => 'Operator Mijozi',
+            'phone' => '+998 90 100 20 30',
+            'region' => Region::TashkentCity->value,
+        ])->assertRedirect();
+
+        $ownCustomer = Customer::where('name', 'Operator Mijozi')->firstOrFail();
+
+        // Update va Delete huquqi berilmagani uchun 403 qaytarishi shart!
+        $this->get(route('customers.edit', $ownCustomer))->assertForbidden();
+        $this->delete(route('customers.destroy', $ownCustomer))->assertForbidden();
+
+        // Sotuvda faqat view bor, create yo'q!
+        $this->get(route('sales.index'))->assertOk();
+        $this->get(route('sales.create'))->assertForbidden();
+
+        // Boshqa panellar butunlay yopiq
+        $this->get(route('expenses.index'))->assertForbidden();
+        $this->get(route('roles.index'))->assertForbidden();
+        $this->get(route('users.index'))->assertForbidden();
     }
 }

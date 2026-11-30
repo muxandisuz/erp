@@ -18,16 +18,25 @@ class CustomerController extends Controller
         $selectedRegion = $request->string('region')->toString();
         $search = $request->string('search')->toString();
         $onlyDebtors = $request->boolean('debtors');
+        $user = $request->user();
+        $ownOnly = $user !== null && $user->seesOnlyOwnData();
 
         $regions = Region::values();
 
-        $regionCounts = Customer::query()
-            ->selectRaw('region, COUNT(*) as total, COALESCE(SUM(total_debt), 0) as debt')
+        $regionCountsQuery = Customer::query()
+            ->selectRaw('region, COUNT(*) as total, COALESCE(SUM(total_debt), 0) as debt');
+        if ($ownOnly) {
+            $regionCountsQuery->where('created_by', $user->id);
+        }
+        $regionCounts = $regionCountsQuery
             ->groupBy('region')
             ->get()
             ->keyBy('region');
 
         $customersQuery = Customer::query()->withCount('sales')->orderByDesc('total_debt')->orderBy('name');
+        if ($ownOnly) {
+            $customersQuery->where('created_by', $user->id);
+        }
 
         if ($selectedRegion !== '') {
             $customersQuery->where('region', $selectedRegion);
@@ -54,8 +63,16 @@ class CustomerController extends Controller
             'search' => $search,
             'onlyDebtors' => $onlyDebtors,
             'customers' => $customers,
-            'totalCustomersCount' => Customer::count(),
-            'totalCustomersDebt' => (float) Customer::sum('total_debt'),
+            'totalCustomersCount' => $ownOnly ? Customer::where('created_by', $user->id)->count() : Customer::count(),
+            'totalCustomersDebt' => (float) ($ownOnly ? Customer::where('created_by', $user->id)->sum('total_debt') : Customer::sum('total_debt')),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('customers.create', [
+            'regions' => Region::values(),
+            'selectedRegion' => $request->string('region')->toString(),
         ]);
     }
 
@@ -75,6 +92,7 @@ class CustomerController extends Controller
             'region.required' => 'Viloyat tanlanishi shart.',
         ]);
 
+        $validated['created_by'] = $request->user()?->id;
         $customer = Customer::create($validated);
 
         return redirect()
@@ -82,8 +100,10 @@ class CustomerController extends Controller
             ->with('success', "Mijoz ({$customer->name}) bazaga muvaffaqiyatli qo'shildi.");
     }
 
-    public function show(Customer $customer): View
+    public function show(Request $request, Customer $customer): View
     {
+        $this->authorizeOwnCustomer($request, $customer);
+
         $customer->load([
             'sales' => static fn ($q) => $q->with('items')->orderByDesc('sale_date')->orderByDesc('id'),
             'payments' => static fn ($q) => $q->with('sale')->orderByDesc('payment_date')->orderByDesc('id'),
@@ -95,8 +115,20 @@ class CustomerController extends Controller
         ]);
     }
 
+    public function edit(Request $request, Customer $customer): View
+    {
+        $this->authorizeOwnCustomer($request, $customer);
+
+        return view('customers.edit', [
+            'customer' => $customer,
+            'regions' => Region::values(),
+        ]);
+    }
+
     public function update(Request $request, Customer $customer): RedirectResponse
     {
+        $this->authorizeOwnCustomer($request, $customer);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:50'],
@@ -116,6 +148,8 @@ class CustomerController extends Controller
 
     public function payDebt(Request $request, Customer $customer): RedirectResponse
     {
+        $this->authorizeOwnCustomer($request, $customer);
+
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:1'],
             'payment_date' => ['required', 'date'],
@@ -159,8 +193,10 @@ class CustomerController extends Controller
             ->with('success', 'Qarz to\'lovi muvaffaqiyatli qabul qilindi.');
     }
 
-    public function destroy(Customer $customer): RedirectResponse
+    public function destroy(Request $request, Customer $customer): RedirectResponse
     {
+        $this->authorizeOwnCustomer($request, $customer);
+
         if ($customer->sales()->exists()) {
             return back()->with('error', 'Ushbu mijozda sotuvlar tarixi mavjudligi sababli o\'chirib bo\'lmaydi.');
         }
@@ -171,5 +207,12 @@ class CustomerController extends Controller
         return redirect()
             ->route('customers.index', ['region' => $region])
             ->with('success', 'Mijoz o\'chirildi.');
+    }
+
+    private function authorizeOwnCustomer(Request $request, Customer $customer): void
+    {
+        if ($request->user()?->seesOnlyOwnData() && $customer->created_by !== $request->user()->id) {
+            abort(403, 'Sizda ushbu mijoz ma\'lumotlariga ruxsat yo\'q.');
+        }
     }
 }

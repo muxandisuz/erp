@@ -8,6 +8,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col lg:flex-row">
+    @php
+        /** @var \App\Models\User $currentUser */
+        $currentUser = auth()->user();
+        $canViewRoles = $currentUser->hasPermission('roles.view');
+        $canViewUsers = $currentUser->hasPermission('users.view');
+        $isAccessGroupActive = request()->routeIs('roles.*') || request()->routeIs('users.*');
+    @endphp
 
     <!-- Mobil menyu foni -->
     <div id="mobileOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden no-print"></div>
@@ -15,7 +22,7 @@
     <!-- Chap Sidebar -->
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-68 bg-slate-900 text-slate-100 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0 no-print">
         <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
+            <a href="{{ $currentUser->defaultHomeRoute() }}" class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-lg text-white shadow-lg shadow-indigo-600/30">
                     SB
                 </div>
@@ -32,36 +39,80 @@
         <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto text-sm font-medium">
             @php
                 $navItems = [
-                    ['route' => 'dashboard', 'match' => 'dashboard', 'label' => 'Asosiy panel', 'icon' => '📊'],
-                    ['route' => 'sales.create', 'match' => 'sales.create', 'label' => 'Yangi sotuv (Kassa)', 'icon' => '🛒'],
-                    ['route' => 'sales.index', 'match' => 'sales.index', 'label' => 'Sotuvlar va Cheklar', 'icon' => '🧾'],
-                    ['route' => 'customers.index', 'match' => 'customers.*', 'label' => 'Mijozlar bazasi', 'icon' => '👥'],
-                    ['route' => 'products.index', 'match' => 'products.*', 'label' => 'Maxsulotlar paneli', 'icon' => '📦'],
-                    ['route' => 'stock-receipts.index', 'match' => 'stock-receipts.*', 'label' => 'Kirim paneli', 'icon' => '📥'],
-                    ['route' => 'warehouse.index', 'match' => 'warehouse.*', 'label' => 'Ombor paneli', 'icon' => '🏭'],
-                    ['route' => 'suppliers.index', 'match' => 'suppliers.*', 'label' => "Ta'minotchilar", 'icon' => '🚚'],
-                    ['route' => 'expenses.index', 'match' => 'expenses.*', 'label' => 'Xarajatlar bo\'limi', 'icon' => '💸'],
-                    ['route' => 'profile.edit', 'match' => 'profile.*', 'label' => 'Admin profil', 'icon' => '⚙️'],
+                    ['route' => 'dashboard', 'match' => 'dashboard', 'label' => 'Asosiy panel', 'icon' => '📊', 'permission' => 'dashboard.view'],
+                    ['route' => 'sales.index', 'match' => 'sales.*', 'label' => 'Sotuvlar va Cheklar', 'icon' => '🧾', 'permission' => 'sales.view'],
+                    ['route' => 'customers.index', 'match' => 'customers.*', 'label' => 'Mijozlar bazasi', 'icon' => '👥', 'permission' => 'customers.view'],
+                    ['route' => 'products.index', 'match' => 'products.*', 'label' => 'Maxsulotlar paneli', 'icon' => '📦', 'permission' => 'products.view'],
+                    ['route' => 'stock-receipts.index', 'match' => 'stock-receipts.*', 'label' => 'Kirim paneli', 'icon' => '📥', 'permission' => 'stock_receipts.view'],
+                    ['route' => 'warehouse.index', 'match' => 'warehouse.*', 'label' => 'Ombor paneli', 'icon' => '🏭', 'permission' => 'warehouse.view'],
+                    ['route' => 'suppliers.index', 'match' => 'suppliers.*', 'label' => "Ta'minotchilar", 'icon' => '🚚', 'permission' => 'suppliers.view'],
+                    ['route' => 'expenses.index', 'match' => 'expenses.*', 'label' => 'Xarajatlar bo\'limi', 'icon' => '💸', 'permission' => 'expenses.view'],
                 ];
             @endphp
 
             @foreach($navItems as $item)
-                @php
-                    $isActive = request()->routeIs($item['match']);
-                @endphp
-                <a href="{{ route($item['route']) }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-colors {{ $isActive ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <span class="text-base">{{ $item['icon'] }}</span>
-                    <span>{{ $item['label'] }}</span>
-                </a>
+                @if($currentUser->hasPermission($item['permission']))
+                    @php $isActive = request()->routeIs($item['match']); @endphp
+                    <a href="{{ route($item['route']) }}"
+                       class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-colors {{ $isActive ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <span class="text-base">{{ $item['icon'] }}</span>
+                        <span>{{ $item['label'] }}</span>
+                    </a>
+                @endif
             @endforeach
+
+            <!-- Bitta kategoriyadagi 2 ta alohida panel: Rollar va Foydalanuvchilar -->
+            @if($canViewRoles || $canViewUsers)
+                <div class="pt-3 mt-2 border-t border-slate-800/80">
+                    <button type="button"
+                            onclick="toggleAccessCategory()"
+                            class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider {{ $isAccessGroupActive ? 'text-indigo-300 bg-slate-800/70' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' }} transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <span>🛡️</span>
+                            <span>Rollar va Userlar</span>
+                        </span>
+                        <span id="accessCatArrow" class="text-[11px] transition-transform duration-150">▾</span>
+                    </button>
+
+                    <div id="accessCategoryMenu" class="mt-1 ml-3 pl-3 border-l border-slate-800 space-y-1">
+                        @if($canViewRoles)
+                            <a href="{{ route('roles.index') }}"
+                               class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors {{ request()->routeIs('roles.*') ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                <span>🔐</span>
+                                <span>Rollar paneli</span>
+                            </a>
+                        @endif
+
+                        @if($canViewUsers)
+                            <a href="{{ route('users.index') }}"
+                               class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors {{ request()->routeIs('users.*') ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                <span>👤</span>
+                                <span>Foydalanuvchilar</span>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
+            <div class="pt-2">
+                <a href="{{ route('profile.edit') }}"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-colors {{ request()->routeIs('profile.*') ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                    <span class="text-base">⚙️</span>
+                    <span>{{ $currentUser->isSuperAdmin() ? 'Admin profil' : 'Mening ma\'lumotlarim' }}</span>
+                </a>
+            </div>
         </nav>
 
         <div class="p-4 border-t border-slate-800 bg-slate-950/50">
             <div class="flex items-center justify-between gap-2">
                 <a href="{{ route('profile.edit') }}" class="min-w-0 hover:opacity-90">
-                    <div class="text-sm font-semibold text-white truncate">{{ auth()->user()->name }}</div>
-                    <div class="text-xs text-slate-400 truncate">{{ '@' . auth()->user()->login }}</div>
+                    <div class="text-sm font-semibold text-white truncate">{{ $currentUser->name }}</div>
+                    <div class="text-xs text-slate-400 truncate">
+                        {{ '@' . $currentUser->login }} •
+                        <span class="text-indigo-400">
+                            {{ $currentUser->isSuperAdmin() ? 'Bosh Admin' : ($currentUser->role->name ?? 'Rolsiz') }}
+                        </span>
+                    </div>
                 </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -89,13 +140,13 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-3">
-                <a href="{{ route('sales.create') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs lg:text-sm font-semibold shadow-sm transition">
-                    <span>+ Yangi sotuv</span>
-                </a>
-                <a href="{{ route('stock-receipts.index') }}" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs lg:text-sm font-semibold shadow-sm transition">
-                    <span>+ Kirim qilish</span>
-                </a>
+            <div class="flex items-center gap-2.5">
+                @yield('header_actions')
+                @if($currentUser->hasPermission('sales.create') && ! request()->routeIs('sales.create'))
+                    <a href="{{ route('sales.create') }}" class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs lg:text-sm font-semibold shadow-sm transition">
+                        <span>🛒 Kassa (Sotuv)</span>
+                    </a>
+                @endif
             </div>
         </header>
 
@@ -136,6 +187,16 @@
             const overlay = document.getElementById('mobileOverlay');
             sidebar.classList.toggle('-translate-x-full');
             overlay.classList.toggle('hidden');
+        }
+
+        function toggleAccessCategory() {
+            const menu = document.getElementById('accessCategoryMenu');
+            const arrow = document.getElementById('accessCatArrow');
+            if (!menu) return;
+            menu.classList.toggle('hidden');
+            if (arrow) {
+                arrow.classList.toggle('-rotate-90');
+            }
         }
     </script>
     @stack('scripts')

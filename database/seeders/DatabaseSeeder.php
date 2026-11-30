@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
                     'email' => 'admin@savdo.uz',
                     'phone' => '+998 90 123 45 67',
                     'password' => Hash::make('admin123'),
+                    'is_super_admin' => true,
                 ]
             );
 

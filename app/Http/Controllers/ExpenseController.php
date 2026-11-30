@@ -16,6 +16,9 @@ class ExpenseController extends Controller
         $to = $request->string('to')->toString();
 
         $query = Expense::query()->orderByDesc('expense_date')->orderByDesc('id');
+        if ($request->user()?->seesOnlyOwnData()) {
+            $query->where('created_by', $request->user()->id);
+        }
 
         if ($category !== '') {
             $query->where('category', $category);
@@ -42,6 +45,13 @@ class ExpenseController extends Controller
         ]);
     }
 
+    public function create(): View
+    {
+        return view('expenses.create', [
+            'categories' => Expense::categories(),
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -56,6 +66,7 @@ class ExpenseController extends Controller
             'expense_date.required' => 'Sana kiritilishi shart.',
         ]);
 
+        $validated['created_by'] = $request->user()?->id;
         Expense::create($validated);
 
         return redirect()
@@ -63,8 +74,20 @@ class ExpenseController extends Controller
             ->with('success', 'Xarajat muvaffaqiyatli qo\'shildi.');
     }
 
+    public function edit(Request $request, Expense $expense): View
+    {
+        $this->authorizeOwnExpense($request, $expense);
+
+        return view('expenses.edit', [
+            'expense' => $expense,
+            'categories' => Expense::categories(),
+        ]);
+    }
+
     public function update(Request $request, Expense $expense): RedirectResponse
     {
+        $this->authorizeOwnExpense($request, $expense);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
@@ -80,12 +103,21 @@ class ExpenseController extends Controller
             ->with('success', 'Xarajat tahrirlandi.');
     }
 
-    public function destroy(Expense $expense): RedirectResponse
+    public function destroy(Request $request, Expense $expense): RedirectResponse
     {
+        $this->authorizeOwnExpense($request, $expense);
+
         $expense->delete();
 
         return redirect()
             ->route('expenses.index')
             ->with('success', 'Xarajat o\'chirildi.');
+    }
+
+    private function authorizeOwnExpense(Request $request, Expense $expense): void
+    {
+        if ($request->user()?->seesOnlyOwnData() && $expense->created_by !== $request->user()->id) {
+            abort(403, 'Sizda ushbu xarajatga ruxsat yo\'q.');
+        }
     }
 }

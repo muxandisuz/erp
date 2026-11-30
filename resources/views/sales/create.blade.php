@@ -40,7 +40,9 @@
             <div class="md:col-span-2">
                 <div class="flex items-center justify-between mb-1.5">
                     <label class="block text-xs font-semibold text-slate-700">Mijozni tanlang (Mijozlar panelidan) *</label>
-                    <a href="{{ route('customers.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">+ Yangi mijoz qo'shish</a>
+                    @if(auth()->user()->hasPermission('customers.create'))
+                        <a href="{{ route('customers.create') }}" class="text-xs font-semibold text-indigo-600 hover:underline">+ Yangi mijoz qo'shish</a>
+                    @endif
                 </div>
                 <select id="customer_id" name="customer_id" required onchange="onCustomerSelect()"
                         class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-600 outline-none">

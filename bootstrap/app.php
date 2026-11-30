@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckPanelPermission;
 use App\Http\Middleware\ForceHttps;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->web(prepend: [
             ForceHttps::class,
+        ]);
+        $middleware->alias([
+            'panel' => CheckPanelPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
