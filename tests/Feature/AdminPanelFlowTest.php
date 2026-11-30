@@ -150,4 +150,30 @@ class AdminPanelFlowTest extends TestCase
             'phone' => '+998 90 777 77 77',
         ])->assertRedirect(route('profile.edit'));
     }
+
+    public function test_login_uses_https_on_domains_and_proxies(): void
+    {
+        // 1. Domen orqali kirilganda login formasi, CSS/JS va redirect https:// bo'lishi kerak
+        $page = $this->get('http://panel.savdo.uz/login');
+        $page->assertOk();
+        $page->assertSee('action="https://panel.savdo.uz/login"', false);
+        $page->assertSee('https://panel.savdo.uz/build/assets/', false);
+
+        $loginResponse = $this->post('http://panel.savdo.uz/login', [
+            'login' => 'admin',
+            'password' => 'admin123',
+        ]);
+        $loginResponse->assertRedirect('https://panel.savdo.uz');
+
+        $this->post('https://panel.savdo.uz/logout');
+
+        // 2. Reverse proxy / Tunnel (X-Forwarded-Host + X-Forwarded-Proto) orqali kirilganda ham https:// bo'lishi kerak
+        $proxiedPage = $this->withHeaders([
+            'X-Forwarded-Host' => 'tunnel.savdo.uz',
+            'X-Forwarded-Proto' => 'https',
+        ])->get('http://127.0.0.1:8000/login');
+
+        $proxiedPage->assertOk();
+        $proxiedPage->assertSee('action="https://tunnel.savdo.uz/login"', false);
+    }
 }

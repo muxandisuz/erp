@@ -30,7 +30,12 @@ class AuthController extends Controller
         if (Auth::attempt([$loginField => $credentials['login'], 'password' => $credentials['password']], $remember)) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'));
+            $intended = (string) $request->session()->pull('url.intended', route('dashboard'));
+            if ($request->isSecure() && str_starts_with($intended, 'http://')) {
+                $intended = 'https://'.substr($intended, 7);
+            }
+
+            return redirect()->to($intended);
         }
 
         return back()
