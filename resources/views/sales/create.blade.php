@@ -164,8 +164,8 @@
 </form>
 
 <!-- Saqlamasdan ko'rish (Jonli Chek / Buyurtma varag'i Modali) -->
-<div id="liveReceiptModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl my-8">
+<div id="liveReceiptModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="modal-card bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl my-8">
         <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-200 no-print">
             <div class="flex items-center gap-2">
                 <span class="px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 text-xs font-bold">QORALAMA — SAQLANMAGAN</span>
@@ -215,7 +215,7 @@
 
         const tr = document.createElement('tr');
         tr.dataset.idx = idx;
-        tr.className = 'sale-item-row hover:bg-slate-50/70';
+        tr.className = 'sale-item-row row-enter hover:bg-slate-50/70';
         tr.innerHTML = `
             <td class="px-4 py-3">
                 <select name="items[${idx}][product_id]" required onchange="onRowProductChange(${idx})"

@@ -23,16 +23,6 @@ class CustomerController extends Controller
 
         $regions = Region::values();
 
-        $regionCountsQuery = Customer::query()
-            ->selectRaw('region, COUNT(*) as total, COALESCE(SUM(total_debt), 0) as debt');
-        if ($ownOnly) {
-            $regionCountsQuery->where('created_by', $user->id);
-        }
-        $regionCounts = $regionCountsQuery
-            ->groupBy('region')
-            ->get()
-            ->keyBy('region');
-
         $customersQuery = Customer::query()->withCount('sales')->orderByDesc('total_debt')->orderBy('name');
         if ($ownOnly) {
             $customersQuery->where('created_by', $user->id);
@@ -54,17 +44,18 @@ class CustomerController extends Controller
             $customersQuery->where('total_debt', '>', 0);
         }
 
+        $filteredCount = (int) (clone $customersQuery)->count();
+        $filteredDebt = (float) (clone $customersQuery)->sum('total_debt');
         $customers = $customersQuery->paginate(20)->withQueryString();
 
         return view('customers.index', [
             'regions' => $regions,
-            'regionCounts' => $regionCounts,
             'selectedRegion' => $selectedRegion,
             'search' => $search,
             'onlyDebtors' => $onlyDebtors,
             'customers' => $customers,
-            'totalCustomersCount' => $ownOnly ? Customer::where('created_by', $user->id)->count() : Customer::count(),
-            'totalCustomersDebt' => (float) ($ownOnly ? Customer::where('created_by', $user->id)->sum('total_debt') : Customer::sum('total_debt')),
+            'filteredCount' => $filteredCount,
+            'filteredDebt' => $filteredDebt,
         ]);
     }
 

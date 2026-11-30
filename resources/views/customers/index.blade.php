@@ -2,7 +2,7 @@
 
 @section('title', 'Mijozlar bazasi')
 @section('header', 'Mijozlar Bazasi')
-@section('subheader', 'Viloyatlar bo\'yicha mijozlar ro\'yxati, aloqa ma\'lumotlari va qarzdorlik nazorati')
+@section('subheader', 'Mijozlar ro\'yxati, viloyat bo\'yicha filtr va qarzdorlik nazorati')
 
 @section('header_actions')
     @if(auth()->user()->hasPermission('customers.create'))
@@ -14,67 +14,48 @@
 @endsection
 
 @section('content')
-<!-- Viloyatlar bo'yicha kirish kartalari -->
-<div class="mb-6">
-    <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-600">Viloyatlar bo'yicha kirish</h2>
-        @if($selectedRegion !== '')
-            <a href="{{ route('customers.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">
-                ✕ Viloyat filtrini tozalash (Barcha viloyatlar)
-            </a>
-        @endif
-    </div>
-
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
-        <a href="{{ route('customers.index') }}"
-           class="rounded-xl border p-3.5 transition {{ $selectedRegion === '' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white border-slate-200 hover:border-indigo-400 text-slate-800' }}">
-            <div class="text-xs font-semibold opacity-80">Barcha hududlar</div>
-            <div class="text-lg font-extrabold mt-0.5">{{ $totalCustomersCount }} ta mijoz</div>
-            <div class="text-xs mt-1 {{ $selectedRegion === '' ? 'text-indigo-100' : 'text-rose-600 font-medium' }}">
-                Qarz: {{ number_format($totalCustomersDebt, 0, '.', ' ') }}
-            </div>
-        </a>
-
-        @foreach($regions as $region)
-            @php
-                $stat = $regionCounts->get($region);
-                $cnt = $stat ? (int) $stat->total : 0;
-                $debt = $stat ? (float) $stat->debt : 0;
-                $active = $selectedRegion === $region;
-            @endphp
-            <a href="{{ route('customers.index', ['region' => $region]) }}"
-               class="rounded-xl border p-3.5 transition {{ $active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white border-slate-200 hover:border-indigo-400 text-slate-800' }}">
-                <div class="text-xs font-bold truncate" title="{{ $region }}">{{ $region }}</div>
-                <div class="text-base font-extrabold mt-1">{{ $cnt }} <span class="text-xs font-normal opacity-80">mijoz</span></div>
-                <div class="text-xs mt-1 truncate {{ $active ? 'text-indigo-100' : ($debt > 0 ? 'text-rose-600 font-medium' : 'text-slate-400') }}">
-                    {{ $debt > 0 ? 'Qarz: ' . number_format($debt, 0, '.', ' ') : 'Qarz yo\'q' }}
-                </div>
-            </a>
-        @endforeach
-    </div>
-</div>
-
-<!-- To'liq kenglikdagi mijozlar ro'yxati -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-    <div class="p-4 sm:p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+    <div class="p-4 sm:p-6 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
             <h3 class="text-base font-bold text-slate-900">
-                {{ $selectedRegion !== '' ? $selectedRegion . ' mijozlari' : 'Barcha viloyatlar mijozlari' }}
+                {{ $selectedRegion !== '' ? $selectedRegion . ' mijozlari' : 'Barcha mijozlar ro\'yxati' }}
             </h3>
-            <p class="text-xs text-slate-500">Mijoz ustiga bosib to'liq ma'lumot va xaridlar tarixiga kiring</p>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Topildi: <strong class="text-slate-800">{{ $filteredCount }} ta mijoz</strong> •
+                Jami qarz: <strong class="{{ $filteredDebt > 0 ? 'text-rose-600' : 'text-emerald-600' }}">{{ number_format($filteredDebt, 0, '.', ' ') }} so'm</strong>
+            </p>
         </div>
 
-        <form method="GET" action="{{ route('customers.index') }}" class="flex flex-wrap items-center gap-2">
-            @if($selectedRegion !== '')
-                <input type="hidden" name="region" value="{{ $selectedRegion }}">
-            @endif
-            <input type="text" name="search" value="{{ $search }}" placeholder="Ism yoki telefon..."
+        <!-- Viloyat, qidiruv va qarzdorlar filtri -->
+        <form method="GET" action="{{ route('customers.index') }}" class="flex flex-wrap items-center gap-2.5">
+            <select name="region" onchange="this.form.submit()"
+                    class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-medium focus:border-indigo-600 outline-none">
+                <option value="">Barcha viloyatlar</option>
+                @foreach($regions as $region)
+                    <option value="{{ $region }}" {{ $selectedRegion === $region ? 'selected' : '' }}>
+                        {{ $region }}
+                    </option>
+                @endforeach
+            </select>
+
+            <input type="text" name="search" value="{{ $search }}" placeholder="Ism, telefon yoki tuman..."
                    class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:border-indigo-600 outline-none">
-            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 px-2">
+
+            <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-700 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
                 <input type="checkbox" name="debtors" value="1" {{ $onlyDebtors ? 'checked' : '' }} onchange="this.form.submit()" class="rounded border-slate-300 text-indigo-600">
-                Faqat qarzdorlar
+                <span>Faqat qarzdorlar</span>
             </label>
-            <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">Qidirish</button>
+
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                Qidirish
+            </button>
+
+            @if($selectedRegion !== '' || $search !== '' || $onlyDebtors)
+                <a href="{{ route('customers.index') }}"
+                   class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
+                    ✕ Tozalash
+                </a>
+            @endif
         </form>
     </div>
 
@@ -83,7 +64,7 @@
             <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
                     <th class="px-5 py-3">Mijoz va aloqa</th>
-                    <th class="px-4 py-3">Hudud / Manzil</th>
+                    <th class="px-4 py-3">Viloyat / Manzil</th>
                     <th class="px-4 py-3 text-right">Jami savdo</th>
                     <th class="px-4 py-3 text-right">Qolgan qarz</th>
                     <th class="px-5 py-3 text-right">Amallar</th>
@@ -143,7 +124,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="px-5 py-10 text-center text-slate-400">Tanlangan viloyat yoki qidiruv bo'yicha mijoz topilmadi.</td>
+                        <td colspan="5" class="px-5 py-10 text-center text-slate-400">Tanlangan filtr bo'yicha mijoz topilmadi.</td>
                     </tr>
                 @endforelse
             </tbody>

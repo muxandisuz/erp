@@ -33,10 +33,15 @@ class AdminPanelFlowTest extends TestCase
         $admin = User::where('login', 'admin')->firstOrFail();
         $this->actingAs($admin);
 
-        // 7. Asosiy panel (weekly, monthly, all)
+        // 7. Asosiy panel (daily, weekly, monthly, all va ikki sana oralig'i)
+        $this->get(route('dashboard', ['period' => 'daily']))->assertOk()->assertSee('Bugungi kunlik');
         $this->get(route('dashboard', ['period' => 'weekly']))->assertOk();
         $this->get(route('dashboard', ['period' => 'monthly']))->assertOk();
         $this->get(route('dashboard', ['period' => 'all']))->assertOk();
+        $this->get(route('dashboard', [
+            'from' => now()->subDays(10)->toDateString(),
+            'to' => now()->toDateString(),
+        ]))->assertOk()->assertSee('Sana oralig\'i:');
 
         // 1. Mijoz yaratish va viloyat bo'yicha ko'rish
         $this->post(route('customers.store'), [

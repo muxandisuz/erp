@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../views/**/*.blade.php';
@@ -8,12 +10,403 @@
     --font-sans: 'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
 }
 
+/* =========================================================
+   ZAMONAVIY UI ANIMATSIYALAR VA MIKRO-INTERAKSIYALAR
+   ========================================================= */
+@media screen and (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    #sidebar {
+        view-transition-name: app-sidebar;
+    }
+
+    #topbar {
+        view-transition-name: app-topbar;
+    }
+
+    main {
+        view-transition-name: app-main;
+    }
+
+    ::view-transition-old(app-main) {
+        animation: vtFadeOut 140ms cubic-bezier(0.4, 0, 1, 1) both;
+    }
+
+    ::view-transition-new(app-main) {
+        animation: vtFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes vtFadeOut {
+        from { opacity: 1; transform: translateY(0); }
+        to { opacity: 0; transform: translateY(-4px); }
+    }
+
+    @keyframes vtFadeIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeSlideUp {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes toastSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px) scale(0.98);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes modalPop {
+        from {
+            opacity: 0;
+            transform: scale(0.95) translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    @keyframes rowHighlightIn {
+        from {
+            opacity: 0;
+            transform: translateX(-8px);
+            background-color: rgba(99, 102, 241, 0.08);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+            background-color: transparent;
+        }
+    }
+
+    /* Sahifa bloklarining ketma-ket mayin chiqishi */
+    main > * {
+        animation: fadeSlideUp 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    main > *:nth-child(1) { animation-delay: 20ms; }
+    main > *:nth-child(2) { animation-delay: 65ms; }
+    main > *:nth-child(3) { animation-delay: 110ms; }
+    main > *:nth-child(4) { animation-delay: 155ms; }
+    main > *:nth-child(5) { animation-delay: 200ms; }
+
+    /* Grid ichidagi KPI kartalar kaskad animatsiyasi */
+    main > .grid > div,
+    main > .grid > a {
+        animation: fadeSlideUp 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+                    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+                    border-color 200ms ease;
+    }
+    main > .grid > *:nth-child(1) { animation-delay: 30ms; }
+    main > .grid > *:nth-child(2) { animation-delay: 70ms; }
+    main > .grid > *:nth-child(3) { animation-delay: 110ms; }
+    main > .grid > *:nth-child(4) { animation-delay: 150ms; }
+    main > .grid > *:nth-child(5) { animation-delay: 190ms; }
+
+    /* KPI va ma'lumot kartalari ustiga borganda ko'tarilish effekti */
+    main > .grid > div.rounded-2xl:hover,
+    main > .grid > a.rounded-2xl:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.10);
+    }
+
+    html.dark main > .grid > div.rounded-2xl:hover,
+    html.dark main > .grid > a.rounded-2xl:hover {
+        box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.45);
+        border-color: #3b4d6b !important;
+    }
+
+    /* Karta ichidagi belgi (icon badge) jonlanishi */
+    main > .grid > div.rounded-2xl .w-9.h-9 {
+        transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    main > .grid > div.rounded-2xl:hover .w-9.h-9 {
+        transform: scale(1.12) rotate(-4deg);
+    }
+
+    /* Tugmalar bosilganda va ustiga borganda silliq effekt */
+    button,
+    a.rounded-xl,
+    a.rounded-lg {
+        transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+                    background-color 180ms ease,
+                    color 180ms ease,
+                    box-shadow 180ms ease,
+                    border-color 180ms ease;
+    }
+
+    button:active:not(:disabled),
+    a.rounded-xl:active,
+    a.rounded-lg:active {
+        transform: scale(0.97);
+    }
+
+    /* Sidebar menyu elementlari silliq siljishi */
+    #sidebar nav a {
+        transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+                    background-color 180ms ease,
+                    color 180ms ease,
+                    box-shadow 200ms ease;
+    }
+
+    #sidebar nav a:hover:not(.bg-indigo-600) {
+        transform: translateX(4px);
+    }
+
+    #sidebar nav a.bg-indigo-600 {
+        box-shadow: 0 6px 18px -3px rgba(79, 70, 229, 0.45);
+    }
+
+    /* Sidebar ichki kategoriya silliq ochilib-yopilishi */
+    .sidebar-collapse {
+        overflow: hidden;
+        max-height: 220px;
+        opacity: 1;
+        transition: max-height 240ms cubic-bezier(0.16, 1, 0.3, 1),
+                    opacity 180ms ease,
+                    margin-top 180ms ease;
+    }
+
+    .sidebar-collapse.is-collapsed {
+        max-height: 0;
+        opacity: 0;
+        margin-top: 0;
+    }
+
+    /* Jadval qatorlari va yangi qo'shilgan qator animatsiyasi */
+    tbody tr {
+        transition: background-color 150ms ease;
+    }
+
+    .row-enter {
+        animation: rowHighlightIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* Bildirishnoma (Toast) va Modal animatsiyasi */
+    .toast-alert {
+        animation: toastSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .modal-card {
+        animation: modalPop 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* Input va select fokus animatsiyasi */
+    input,
+    select,
+    textarea {
+        transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    }
+
+    input:focus:not([readonly]),
+    select:focus,
+    textarea:focus {
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+    }
+}
+
+/* Yuqori yuklanish chizig'i (Top Progress Bar) */
+#topProgressBar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    z-index: 9999;
+    background: linear-gradient(90deg, #6366f1, #10b981, #3b82f6);
+    box-shadow: 0 0 10px rgba(99, 102, 241, 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: width 260ms ease-out, opacity 200ms ease;
+}
+
+/* =========================================================
+   TUNGI (QORA FON) REJIMI — BARCHA PANELLAR VA FORMLAR UCHUN
+   ========================================================= */
+@media screen {
+    html.dark {
+        color-scheme: dark;
+    }
+
+    html.dark body {
+        background-color: #0b1120 !important;
+        color: #e2e8f0 !important;
+    }
+
+    html.dark #sidebar {
+        background-color: #070b14 !important;
+        border-right: 1px solid #1e293b;
+    }
+
+    /* Kartalar, jadvallar, header va modallar */
+    html.dark #topbar {
+        background-color: rgba(17, 24, 39, 0.88) !important;
+    }
+
+    html.dark .bg-white {
+        background-color: #111827 !important;
+    }
+
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-50\/70,
+    html.dark .bg-slate-50\/60,
+    html.dark .bg-slate-100,
+    html.dark .bg-slate-100\/70 {
+        background-color: #1e293b !important;
+    }
+
+    html.dark .bg-slate-200 {
+        background-color: #334155 !important;
+    }
+
+    html.dark tr.hover\:bg-slate-50:hover,
+    html.dark tr.hover\:bg-slate-50\/70:hover,
+    html.dark div.hover\:bg-slate-50\/60:hover,
+    html.dark div.hover\:bg-slate-50\/70:hover,
+    html.dark a.hover\:bg-slate-50:hover,
+    html.dark button.hover\:bg-slate-100:hover {
+        background-color: #1f293d !important;
+    }
+
+    /* Chegaralar va ajratuvchilar */
+    html.dark .border-slate-100,
+    html.dark .border-slate-200,
+    html.dark .border-slate-300,
+    html.dark .border-slate-900 {
+        border-color: #263349 !important;
+    }
+
+    html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+    html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+        border-color: #1e293b !important;
+    }
+
+    /* Matn ranglari */
+    html.dark .text-slate-900,
+    html.dark .text-slate-800 {
+        color: #f8fafc !important;
+    }
+
+    html.dark .text-slate-700,
+    html.dark .text-slate-600 {
+        color: #cbd5e1 !important;
+    }
+
+    html.dark .text-slate-500,
+    html.dark .text-slate-400 {
+        color: #94a3b8 !important;
+    }
+
+    /* Formalar: input, select, textarea */
+    html.dark input:not([type="checkbox"]):not([type="radio"]),
+    html.dark select,
+    html.dark textarea {
+        background-color: #0f172a !important;
+        border-color: #334155 !important;
+        color: #f8fafc !important;
+    }
+
+    html.dark input[readonly] {
+        background-color: #1e293b !important;
+        color: #cbd5e1 !important;
+    }
+
+    html.dark input::placeholder,
+    html.dark textarea::placeholder {
+        color: #64748b !important;
+    }
+
+    html.dark select option {
+        background-color: #0f172a;
+        color: #f8fafc;
+    }
+
+    /* Yumshoq rangli bloklar va badge'lar */
+    html.dark .bg-indigo-50,
+    html.dark .bg-indigo-50\/70 {
+        background-color: rgba(79, 70, 229, 0.18) !important;
+    }
+    html.dark .text-indigo-700,
+    html.dark .text-indigo-900,
+    html.dark .text-indigo-600 {
+        color: #a5b4fc !important;
+    }
+    html.dark .border-indigo-200 {
+        border-color: rgba(99, 102, 241, 0.35) !important;
+    }
+
+    html.dark .bg-emerald-50,
+    html.dark .bg-emerald-50\/50 {
+        background-color: rgba(16, 185, 129, 0.16) !important;
+    }
+    html.dark .text-emerald-700,
+    html.dark .text-emerald-800,
+    html.dark .text-emerald-600 {
+        color: #6ee7b7 !important;
+    }
+    html.dark .border-emerald-200 {
+        border-color: rgba(16, 185, 129, 0.35) !important;
+    }
+
+    html.dark .bg-amber-50,
+    html.dark .bg-amber-50\/60,
+    html.dark .bg-amber-100 {
+        background-color: rgba(245, 158, 11, 0.16) !important;
+    }
+    html.dark .text-amber-700,
+    html.dark .text-amber-800,
+    html.dark .text-amber-600 {
+        color: #fcd34d !important;
+    }
+    html.dark .border-amber-200 {
+        border-color: rgba(245, 158, 11, 0.35) !important;
+    }
+
+    html.dark .bg-rose-50 {
+        background-color: rgba(244, 63, 94, 0.16) !important;
+    }
+    html.dark .text-rose-600,
+    html.dark .text-rose-700,
+    html.dark .text-rose-800 {
+        color: #fda4af !important;
+    }
+    html.dark .border-rose-200 {
+        border-color: rgba(244, 63, 94, 0.35) !important;
+    }
+
+    html.dark .bg-sky-50 {
+        background-color: rgba(14, 165, 233, 0.16) !important;
+    }
+    html.dark .text-sky-600 {
+        color: #7dd3fc !important;
+    }
+}
+
 @media print {
     .no-print {
         display: none !important;
     }
+    .print-no-pad {
+        padding-left: 0 !important;
+    }
     body {
         background: #ffffff !important;
+        color: #0f172a !important;
     }
     .print-area {
         box-shadow: none !important;
@@ -21,5 +414,7 @@
         margin: 0 !important;
         padding: 0 !important;
         max-width: 100% !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
     }
 }

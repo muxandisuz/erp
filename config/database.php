@@ -99,8 +99,8 @@ return [
             'sslmode' => 'require',
 
             'options' => [
-                \PDO::ATTR_EMULATE_PREPARES => true,
-                \PDO::ATTR_PERSISTENT => false,
+                PDO::ATTR_EMULATE_PREPARES => true,
+                PDO::ATTR_PERSISTENT => false,
             ],
         ],
 
